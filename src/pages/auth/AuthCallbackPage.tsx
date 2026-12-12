@@ -9,6 +9,8 @@ import { supabase } from '@/lib/supabase';
 
 type CallbackState = 'pending' | 'verified' | 'error';
 
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export function AuthCallbackPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -18,7 +20,14 @@ export function AuthCallbackPage() {
   const [resendSent, setResendSent] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendError, setResendError] = useState('');
+  const [cooldown, setCooldown] = useState(0);
   const handled = useRef(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
 
   useEffect(() => {
     if (handled.current) return;
@@ -68,6 +77,7 @@ export function AuthCallbackPage() {
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (resendLoading || cooldown > 0) return;
     setResendError('');
     setResendLoading(true);
     const { error: resendErr } = await supabase.auth.resend({
@@ -81,6 +91,7 @@ export function AuthCallbackPage() {
       return;
     }
     setResendSent(true);
+    setCooldown(RESEND_COOLDOWN_SECONDS);
   };
 
   return (
@@ -125,8 +136,14 @@ export function AuthCallbackPage() {
                 autoComplete="email"
               />
               {resendError && <div className="rounded-xl bg-danger-500/10 p-3 text-sm text-danger-400">{resendError}</div>}
-              <Button type="submit" fullWidth disabled={resendLoading}>
-                {resendLoading ? <Spinner size="sm" /> : <><Mail className="h-4 w-4" /> Resend verification email</>}
+              <Button type="submit" fullWidth disabled={resendLoading || cooldown > 0}>
+                {resendLoading ? (
+                  <Spinner size="sm" />
+                ) : cooldown > 0 ? (
+                  <>Resend available in {cooldown}s</>
+                ) : (
+                  <><Mail className="h-4 w-4" /> Resend verification email</>
+                )}
               </Button>
             </form>
           )}
