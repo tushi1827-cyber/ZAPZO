@@ -25,20 +25,25 @@
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + JSX, Tailwind CSS, lucide-react; imports use `@/` alias (see `.bolt/prompt`). Supabase SDK is supabase-js 2.57.4.
-- **Email verification is now 6-digit OTP based** (replaced the earlier password-check-as-verification approach in `src/pages/auth/VerifyEmailPage.tsx`):
-  - Signup → masked-email OTP screen → `verifyOtp({ email, token, type: 'signup' })` → real Supabase session → dashboard. Password sign-in is NOT used as a verification substitute.
-  - Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired codes get distinct error messages.
-  - Change Email and Back to Login options present on the OTP screen.
-- The legacy email-link callback route (`/auth/callback`, signup sets `emailRedirectTo` to it) was intentionally kept — emailed links still work alongside OTP; do not remove until compatibility is confirmed.
-- `ProtectedRoute.tsx` still redirects unconfirmed sessions to the verification screen; no fake sessions, no manual `email_confirmed_at` edits, no service-role key exposure.
-- Referral codes travel in signup form data (not email links) — preserved independently of verification flow. Handle already-registered/verified emails correctly; prevent duplicate accounts.
-- Login (handles `?registered=1`), password reset, logout, and referral tracking must not be broken by auth changes.
-- Do not change withdrawal APIs, DB, RPC functions, validation, payment logic, limits, or coin conversion. No migrations, no production deploys, no Dashboard/email-template changes without explicit approval.
+- **Email verification is 6-digit OTP based** (`verifyOtp({ email, token, type: 'signup' })` → real session → dashboard). Password sign-in is not a verification substitute. Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired codes get distinct errors.
+- **Legacy email-link callback route (`/auth/callback`) is kept** — emailed links still work alongside OTP. It also contains a resend button.
+- `ProtectedRoute.tsx` redirects unconfirmed sessions to the verification screen; no fake sessions, no manual `email_confirmed_at` edits, no service-role key exposure.
+- Referral codes travel in signup form data (not email links). Login (`?registered=1`), password reset, logout, and referral tracking must not be broken by auth changes.
+- Do not change withdrawal APIs, DB, RPC functions, validation, payment logic, limits, or coin conversion. No migrations, deploys, or Dashboard/email-template changes without explicit approval.
 - After changes: run typecheck + build, report modified files, and give Preview testing steps.
+
+### Email rate-limit investigation (read-only, complete; awaiting approval)
+
+- Both signup confirmation and resend OTP count against Supabase's per-recipient email limit; they stack. Repeated signup attempts with the same unverified email also re-send confirmation emails.
+- **Root cause found:** the callback page's resend button has no cooldown (only a loading flag) — the verification page and dashboard banner resend buttons both enforce the proper 60s cooldown. Repeated clicking there alone can trip "Email rate limit exceeded" (built-in Supabase email service, ~2–4 emails/hour/recipient on default setup).
+- No automatic duplicate sends: React double-mount only re-runs session checks; all email sends are user-triggered. Resends for the same address can come from three screens.
+- Auth logs / email-provider settings not inspectable with available tools — needs Supabase Dashboard (Logs → Auth).
+- **Proposed fixes pending approval:** (1) add the 60s cooldown to the callback page's resend button (frontend-only, safe); (2) optional: custom SMTP in Dashboard; (3) optional: raise "Confirm signup" rate limit in Dashboard. No changes made yet.
 
 ## Open questions & assumptions
 
-- **Pending approval:** whether the Supabase Dashboard "Confirm signup" email template contains `{{ .Token }}` (6-digit code). If it only has the confirmation link, OTP boxes will never receive a code. Requested change: template body should include `{{ .Token }}` (optionally keep `{{ .ConfirmationURL }}`). Awaiting user confirmation.
-- Supabase "Redirect URLs" allowlist must include `/auth/callback` (and preview URL); approval for that Dashboard setting still unconfirmed.
-- Email delivery reliability in preview is unconfirmed — resend errors there may be email-service, not flow bugs.
+- Approval pending: applying fix 1 (callback-page resend cooldown); whether user also wants SMTP setup or rate-limit raise guidance.
+- Whether the Supabase "Confirm signup" email template contains `{{ .Token }}` — if not, OTP boxes never receive a code. Awaiting user confirmation.
+- Supabase "Redirect URLs" allowlist must include `/auth/callback` (and preview URL); approval unconfirmed.
+- Email delivery reliability in preview is unconfirmed — resend errors may be email-service side, not flow bugs.
 - Exact min/max withdrawal limits and payment method lists live in existing page logic; backend/DB schema and RPC names owned by existing code — not restated here.
