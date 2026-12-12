@@ -51,6 +51,7 @@ export function RegisterPage() {
           name: name.trim(),
           referral_code: referralCode.trim().toUpperCase() || null,
         },
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
       },
     });
     setLoading(false);
