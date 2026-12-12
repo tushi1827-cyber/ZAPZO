@@ -62,7 +62,9 @@ export function RegisterPage() {
     if (data.session) {
       navigate('/dashboard');
     } else {
-      navigate('/login?registered=1');
+      // Email confirmation is enabled: Supabase issues no session until the
+      // user verifies. Send them to the in-site verification screen.
+      navigate('/verify-email', { replace: true, state: { email: email.trim() } });
     }
   };
 
