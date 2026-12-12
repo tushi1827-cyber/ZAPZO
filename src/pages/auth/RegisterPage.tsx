@@ -60,10 +60,13 @@ export function RegisterPage() {
       return;
     }
     if (data.session) {
+      // A real session exists (email confirmation off, or auto-confirmed):
+      // go straight to the dashboard as requested. The dashboard shows a
+      // compact confirm-email banner while the address is unverified.
       navigate('/dashboard');
     } else {
-      // Email confirmation is enabled: Supabase issues no session until the
-      // user verifies. Send them to the in-site verification screen.
+      // Email confirmation is enabled and Supabase issued no session —
+      // verification must complete before the dashboard is reachable.
       navigate('/verify-email', { replace: true, state: { email: email.trim() } });
     }
   };

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Logo } from '@/components/Logo';
+import { EmailConfirmBanner } from '@/components/EmailConfirmBanner';
 import {
   fetchUnreadCount,
 } from '@/lib/notificationsApi';
@@ -214,6 +215,7 @@ export function DashboardLayout() {
         )}
 
         <main className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-6 sm:py-8 lg:pb-8">
+          <EmailConfirmBanner />
           <Outlet />
         </main>
       </div>

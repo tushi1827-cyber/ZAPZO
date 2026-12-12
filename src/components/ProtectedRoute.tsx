@@ -12,9 +12,8 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (loading) return <FullPageSpinner message="Loading..." />;
   if (!session) return <Navigate to="/login" state={{ from: location }} replace />;
-  // Email confirmation enabled: a session without a confirmed email is not
-  // fully verified — keep it out of protected pages.
-  if (!session.user.email_confirmed_at) return <Navigate to="/verify-email" replace />;
+  // Unverified users with a real session may use the dashboard; a compact
+  // banner in the layout reminds them to confirm their email.
 
   return <>{children}</>;
 }
@@ -25,7 +24,6 @@ export function AdminRoute({ children }: { children: ReactNode }) {
 
   if (loading) return <FullPageSpinner message="Loading..." />;
   if (!session) return <Navigate to="/login" state={{ from: location }} replace />;
-  if (!session.user.email_confirmed_at) return <Navigate to="/verify-email" replace />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
   return <>{children}</>;
