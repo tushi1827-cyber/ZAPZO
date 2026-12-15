@@ -16,9 +16,9 @@ type NavItem = { to: string; label: string; icon: typeof LayoutDashboard };
 
 const mainNav: NavItem[] = [
   { to: '/dashboard/home', label: 'Home', icon: Home },
-  { to: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
   { to: '/dashboard/referrals', label: 'Referrals', icon: Users },
   { to: '/dashboard/account', label: 'Account', icon: UserCircle },
+  { to: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
   { to: '/dashboard/support', label: 'Help & Support', icon: LifeBuoy },
   { to: '/dashboard/feedback', label: 'Feedback & Report', icon: Flag },
 ];
@@ -62,10 +62,20 @@ function NotificationBell() {
   );
 }
 
+// Exact active matching: the dashboard root belongs to Home only, and each
+// item highlights on its own route (plus nested child routes like support/:id).
+function isNavActive(to: string, path: string): boolean {
+  if (to === '/dashboard/home') {
+    return path === '/dashboard' || path.startsWith('/dashboard/home');
+  }
+  return path === to || path.startsWith(`${to}/`);
+}
+
 const bottomNav: NavItem[] = [
   { to: '/dashboard/home', label: 'Home', icon: Home },
   { to: '/dashboard/referrals', label: 'Referrals', icon: Users },
   { to: '/dashboard/account', label: 'Account', icon: UserCircle },
+  { to: '/dashboard/wallet', label: 'Wallet', icon: Wallet },
 ];
 
 function MobileBottomNav() {
@@ -75,9 +85,7 @@ function MobileBottomNav() {
     <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-ink-200 bg-ink-900/95 backdrop-blur-lg lg:hidden">
       <div className="mx-auto flex max-w-md items-stretch justify-around">
         {bottomNav.map((item) => {
-          const active = item.to === '/dashboard/account'
-            ? location.pathname === '/dashboard' || location.pathname === '/dashboard/account'
-            : location.pathname === item.to || (item.to === '/dashboard/home' && location.pathname === '/dashboard');
+          const active = isNavActive(item.to, location.pathname);
           return (
             <Link
               key={item.to}
@@ -118,13 +126,7 @@ export function DashboardLayout() {
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
         <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-400">Menu</p>
         {mainNav.map((item) => {
-          const active = item.to === '/dashboard/account'
-            ? location.pathname === '/dashboard' || location.pathname === '/dashboard/account'
-            : item.to === '/dashboard/home'
-              ? location.pathname === '/dashboard' || location.pathname === '/dashboard/home'
-              : item.to === '/dashboard/support'
-                ? location.pathname === '/dashboard/support'
-                : location.pathname === item.to;
+          const active = isNavActive(item.to, location.pathname);
           return (
             <Link
               key={item.to}
