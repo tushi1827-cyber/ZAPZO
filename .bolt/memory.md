@@ -5,7 +5,7 @@
 - WorkPixo: a coin-based rewards/earnings platform where users accumulate coins and withdraw them as real currency.
 - Coin conversion is fixed: 10 Coins = ₹1 (INR). Never change this.
 - Audience: everyday users withdrawing earned coins to Indian payment methods (UPI, gift cards, etc.).
-- Referral system: each profile has a unique `referral_code` minted by a DB function on signup (format `WORKPIXO-XXXXX`); Referral page displays the profile's code and builds links as `<origin>/register?ref=CODE`; lookup matches codes as-is. No users exist yet (empty profiles table).
+- Referral system: each profile has a unique `referral_code` minted by a DB function on signup (format `WORKPIXO-XXXXX`); Referral page displays the code and builds links as `<origin>/register?ref=CODE`; lookup matches codes as-is. No users exist yet (empty profiles table).
 
 ## Brand personality & voice
 
@@ -21,27 +21,30 @@
 - **History:** Compact per-item cards with amount, date, method, status badge, rejection reason if present.
 - **Timelines:** Numbered vertical timeline for step-by-step explainers. Policy/delivery sections collapsible (collapsed by default); preserve all text.
 - **Icons:** lucide-react only.
-- **Auth/OTP screen:** Email icon, "Verify Your Email" heading, masked email; six separate OTP boxes with auto-advance focus, backspace/arrow navigation, and full-code paste; loading/success/invalid-code/expired-code states; resend countdown; Change Email and Back to Login links. Mobile responsive.
+- **Auth/OTP screen:** Email icon, "Verify Your Email" heading, masked email; six separate OTP boxes with auto-advance focus, backspace/arrow navigation, full-code paste; loading/success/invalid/expired states; resend countdown; Change Email / Back to Login links. Mobile responsive.
 
 ## Decisions, constraints & rationale
 
-- Stack: Vite + React + JSX, Tailwind CSS, lucide-react; imports use `@/` alias (see `.bolt/prompt`). Supabase is already integrated — never re-provision, create, or reconnect it. SDK: supabase-js 2.57.4.
-- **Email verification is 6-digit OTP based** (`verifyOtp({ email, token, type: 'signup' })` → real session → dashboard). Password sign-in is not a verification substitute. Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired codes get distinct errors.
-- Legacy email-link callback route (`/auth/callback`) kept — emailed links work alongside OTP.
-- `ProtectedRoute.tsx` redirects unconfirmed sessions to the verification screen; no fake sessions, no manual `email_confirmed_at` edits, no service-role key exposure.
-- Referral codes travel in signup form data (not email links). Login (`?registered=1`), password reset, logout, and referral tracking must not be broken by auth changes.
-- Do not change withdrawal APIs, DB, RPC functions, validation, payment logic, limits, or coin conversion. No migrations, deploys, or Dashboard/email-template changes without explicit approval.
-- After changes: run typecheck + build, report modified files, and give Preview testing steps.
+- Stack: Vite + React + JSX, Tailwind CSS, lucide-react; imports use `@/` alias (see `.bolt/prompt`). Supabase already integrated — never re-provision/reconnect. SDK: supabase-js 2.57.4.
+- **Email verification is 6-digit OTP based** (`verifyOtp({ email, token, type: 'signup' })` → real session → dashboard). Password sign-in is not a substitute. Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired get distinct errors.
+- Legacy email-link route (`/auth/callback`) kept so emailed links still work alongside OTP.
+- `ProtectedRoute.tsx` redirects unconfirmed sessions to verification; no fake sessions, no manual `email_confirmed_at` edits, no service-role key exposure.
+- Referral codes travel in signup form data (not email links). Login (`?registered=1`), password reset, logout, referral tracking must not break with auth changes.
+- Do not change withdrawal APIs, DB, RPC, validation, payment logic, limits, or coin conversion. No migrations, deploys, or Dashboard/email-template changes without explicit approval. Never disable email confirmation or expose SMTP/API secrets.
+- After changes: run typecheck + build, report modified files, give Preview testing steps.
+- User favors strict, read-only investigations with evidence-based diagnosis before fixes; wait for approval before touching external settings.
 
 ### Completed work (do not redo)
 
-- **Email rate-limit fix (frontend-only, complete):** fix applied only to `src/pages/auth/AuthCallbackPage.tsx` — 60s resend countdown, disabled button while sending/during cooldown, countdown label, handler-level guards against duplicate resends. All resend surfaces enforce the same cooldown. Not deployed. Root cause: Supabase per-recipient email limit (~2–4/hour on built-in service); callback page lacked cooldown.
-- **Rebrand verification (read-only, complete):** ZAPZO→WorkPixo rebrand fully applied — DB code generator mints `WORKPIXO-XXXXX`, zero ZAPZO strings anywhere in frontend, settings site name is "WorkPixo", zero stored codes exist (no users, no data migration needed). Rewards/qualification logic untouched. Typecheck + build pass. Nothing modified or deployed.
+- **Email rate-limit fix (frontend-only, complete):** in `src/pages/auth/AuthCallbackPage.tsx` — 60s resend countdown, disabled send button, duplicate-send guards; all resend surfaces enforce cooldown. Not deployed. Root cause: Supabase per-recipient email limit (~2–4/hour on built-in service).
+- **Rebrand verification (read-only, complete):** ZAPZO→WorkPixo fully applied; zero ZAPZO strings; site name "WorkPixo"; no stored codes (no users). Typecheck + build pass.
+- **Signup "Error sending confirmation email" investigation (read-only, complete, no changes made):** error is Supabase Auth's raw SMTP-send failure (not app validation/rate-limit/duplicates; signup sends exactly one request per submit). Project secret store has **no Resend API key**; app's own Resend-based email function shows a "sent" welcome email (Nov 11) but a failed task-rejection email (max retries) — credentials likely missing/stale. SMTP settings, template contents, and domain verification are Dashboard-only (not visible via tools). Leading hypotheses: incomplete/broken Resend SMTP config (host `smtp.resend.com`, port 587/465, user `resend`, password = Resend API key) or unverified sender domain in Resend. Rate limiting ruled unlikely. Safest fix (user-side): re-save Resend SMTP values + test email in Supabase SMTP Settings, verify `workpixo.com` in Resend Domains (or test to account-owner address), keep both `{{ .Token }}` and `{{ .ConfirmationURL }}` in template, fallback test with custom SMTP disabled. Awaiting user's Dashboard evidence/approval.
 
 ## Open questions & assumptions
 
-- Whether the Supabase "Confirm signup" email template contains `{{ .Token }}` — if not, OTP boxes never receive a code. Awaiting user confirmation.
+- **Active:** exact Supabase SMTP settings, Resend domain verification status, and "Confirm signup" template contents — all Dashboard-only; user to supply evidence or approve changes.
+- Whether the Confirm Signup template contains `{{ .Token }}` (and `{{ .ConfirmationURL }}`) — unconfirmed; without it OTP boxes never receive a code.
 - Supabase "Redirect URLs" allowlist must include `/auth/callback` (and preview URL); approval unconfirmed.
-- Optional follow-ups not requested: custom SMTP or raising the "Confirm signup" rate limit (needs user action in Supabase Dashboard).
-- Email delivery reliability in preview is unconfirmed — resend errors may be email-service side, not flow bugs.
-- Referral reward/qualification rules are defined in existing code/DB; exact withdrawal limits and payment method lists also live in existing logic — not restated here.
+- Whether the app's Resend-based email function needs a re-added API key in secrets (welcome email sent once; later sends failed).
+- Optional follow-ups not requested: custom SMTP hardening or raising "Confirm signup" rate limit (user action in Supabase Dashboard).
+- Referral reward rules, withdrawal limits, and payment method lists live in existing code/DB — not restated here.
