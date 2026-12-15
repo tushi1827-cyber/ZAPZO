@@ -21,31 +21,34 @@
 - **History:** Compact per-item cards with amount, date, method, status badge, rejection reason if present.
 - **Timelines:** Numbered vertical timeline for step-by-step explainers. Policy/delivery sections collapsible (collapsed by default); preserve all text.
 - **Icons:** lucide-react only.
-- **Auth/OTP screen:** Email icon, "Verify Your Email" heading, masked email; **eight separate OTP boxes** (Supabase signup OTPs are 8 digits) with auto-advance focus, backspace/arrow navigation, full-code paste; loading/success/invalid/expired states; resend countdown; Change Email / Back to Login links. Mobile responsive. Only one screen handles OTP entry — no other "6-digit" references remain in the app.
+- **Auth/OTP screen:** Email icon, "Verify Your Email" heading, masked email; OTP boxes count driven by one length constant (currently 8, target 6 — see below) with auto-advance focus, backspace/arrow navigation, full-code paste; loading/success/invalid/expired states; resend countdown; Change Email / Back to Login links. Mobile responsive. Only one screen handles OTP entry — no other digit-count references should remain in the app.
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React + JSX, Tailwind CSS, lucide-react; imports use `@/` alias (see `.bolt/prompt`). Supabase already integrated — never re-provision/reconnect. SDK: supabase-js 2.57.4.
-- **Email verification is OTP based** — actual token length is **8 digits** (confirmed via delivered Resend email; Supabase default). `verifyOtp({ email, token, type: 'signup' })` receives the complete token as one string, no truncation, leading zeros preserved. Password sign-in is not a substitute. Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired get distinct errors. Do not change Supabase settings/templates to "fix" length — frontend adapts instead.
+- **Email verification is OTP based.** `verifyOtp({ email, token, type: 'signup' })` receives the complete token as one string, no truncation, leading zeros preserved. Password sign-in is not a substitute. Resend uses `resend({ type: 'signup', email })` with 60s cooldown; invalid vs expired get distinct errors.
+- **OTP length switch 8 → 6 (in progress, blocked on user):** Supabase supports OTP lengths 6–10, so the fix must be Dashboard-first: user sets Authentication → Sign In / Providers → Email → OTP Length to 6, then frontend changes. Frontend edit deliberately deferred — changing boxes before Supabase issues 6-digit codes would break entry of real codes. All box behavior (paste, auto-advance, backspace, validation, copy) is driven by a single length constant in `VerifyEmailPage.tsx`, so the swap is one constant + copy change once user confirms.
+- **Confirm Signup email template:** user-provided spec — `{{ .Token }}` displayed in a separate centered section, large/bold, light background, comfortable spacing, no hardcoded OTP, WorkPixo branding. I supplied an HTML template also including `{{ .ConfirmationURL }}` as a secondary link so legacy emailed links keep working. Template contents in Dashboard remain unverified until user applies it.
+- Do not disable email confirmation, do not bypass verification, no user-record/referral/DB-schema changes, no deploys, no unrelated auth changes.
 - Legacy email-link route (`/auth/callback`) kept so emailed links still work alongside OTP.
 - `ProtectedRoute.tsx` redirects unconfirmed sessions to verification; no fake sessions, no manual `email_confirmed_at` edits, no service-role key exposure.
 - Referral codes travel in signup form data (not email links). Login (`?registered=1`), password reset, logout, referral tracking must not break with auth changes.
-- Do not change withdrawal APIs, DB, RPC, validation, payment logic, limits, or coin conversion. No migrations, deploys, or Dashboard/email-template changes without explicit approval. Never disable email confirmation or expose SMTP/API secrets.
+- Do not change withdrawal APIs, DB, RPC, validation, payment logic, limits, or coin conversion. No migrations or Dashboard/email-template changes without explicit approval. Never expose SMTP/API secrets.
 - After changes: run typecheck + build, report modified files, give Preview testing steps.
 - User favors strict, read-only investigations with evidence-based diagnosis before fixes; wait for approval before touching external settings.
 
 ### Completed work (do not redo)
 
-- **OTP length fix (frontend-only, complete):** `src/pages/auth/VerifyEmailPage.tsx` — code-length constant changed 6 → 8, driving eight boxes, paste distribution, auto-advance, validation, aria labels, and copy ("8-digit code"). Paste, auto-focus, backspace, resend cooldown, error handling all preserved; token joined as one string. Typecheck + build pass. Not deployed.
-- **Email rate-limit fix (frontend-only, complete):** in `src/pages/auth/AuthCallbackPage.tsx` — 60s resend countdown, disabled send button, duplicate-send guards; all resend surfaces enforce cooldown. Not deployed. Root cause: Supabase per-recipient email limit (~2–4/hour on built-in service).
-- **Rebrand verification (read-only, complete):** ZAPZO→WorkPixo fully applied; zero ZAPZO strings; site name "WorkPixo"; no stored codes (no users). Typecheck + build pass.
-- **Signup "Error sending confirmation email" investigation (read-only, complete, no changes made):** error is Supabase Auth's raw SMTP-send failure (not app validation/rate-limit/duplicates). Project secret store has no Resend API key; app's own Resend-based email function shows a "sent" welcome email (Nov 11) but a failed task-rejection email — credentials likely missing/stale. Leading hypotheses: incomplete/broken Resend SMTP config (host `smtp.resend.com`, port 587/465, user `resend`, password = Resend API key) or unverified sender domain in Resend. Rate limiting ruled unlikely. Safest fix (user-side): re-save Resend SMTP values + test email in Supabase SMTP Settings, verify `workpixo.com` in Resend Domains, keep both `{{ .Token }}` and `{{ .ConfirmationURL }}` in template, fallback test with custom SMTP disabled. Awaiting user's Dashboard evidence/approval.
+- **Email rate-limit fix (frontend-only, complete):** in `src/pages/auth/AuthCallbackPage.tsx` — 60s resend countdown, disabled send button, duplicate-send guards; all resend surfaces enforce cooldown. Not deployed.
+- **Rebrand verification (read-only, complete):** ZAPZO→WorkPixo fully applied; zero ZAPZO strings; no stored codes (no users). Typecheck + build pass.
+- **Signup "Error sending confirmation email" investigation (read-only, complete, no changes made):** raw Supabase SMTP-send failure; project secret store has no Resend API key; leading hypotheses: broken/stale Resend SMTP config or unverified sender domain in Resend; rate limiting ruled unlikely. Safest fix is user-side in Supabase SMTP Settings + Resend Domains. Awaiting user's Dashboard evidence/approval.
+- **Superseded:** prior frontend-only OTP length change (6→8 boxes in `VerifyEmailPage.tsx`) is being reverted in favor of the Dashboard-driven 6-digit configuration above; do not redo the 8-box work.
 
 ## Open questions & assumptions
 
-- **Active:** exact Supabase SMTP settings, Resend domain verification status, and "Confirm signup" template contents — all Dashboard-only; user to supply evidence or approve changes.
-- Whether the Confirm Signup template contains `{{ .Token }}` (and `{{ .ConfirmationURL }}`) — unconfirmed; without it OTP boxes never receive a code. (A delivered email with an 8-digit code suggests `{{ .Token }}` is present, but template contents remain unverified.)
+- **Blocking:** user must set Supabase OTP Length to 6 and apply the Confirm Signup template; frontend 6-box change happens only after they confirm the emailed code is 6 digits.
+- Whether the applied Confirm Signup template retains `{{ .Token }}` (and `{{ .ConfirmationURL }}`) — unverified; without `{{ .Token }}` OTP boxes never receive a code.
 - Supabase "Redirect URLs" allowlist must include `/auth/callback` (and preview URL); approval unconfirmed.
-- Whether the app's Resend-based email function needs a re-added API key in secrets (welcome email sent once; later sends failed).
+- Whether the app's Resend-based email function needs a re-added API key in secrets.
 - Optional follow-ups not requested: custom SMTP hardening or raising "Confirm signup" rate limit (user action in Supabase Dashboard).
 - Referral reward rules, withdrawal limits, and payment method lists live in existing code/DB — not restated here.
