@@ -8,7 +8,8 @@ import { Spinner } from '@/components/ui/Feedback';
 import { supabase } from '@/lib/supabase';
 
 const RESEND_COOLDOWN_SECONDS = 60;
-const OTP_LENGTH = 6;
+// Supabase Auth issues 8-digit email OTP tokens by default; match that length.
+const OTP_LENGTH = 8;
 
 function maskEmail(email: string): string {
   const at = email.indexOf('@');
@@ -139,7 +140,7 @@ export function VerifyEmailPage() {
       if (msg.includes('expired') || verifyError.status === 403) {
         setOtpError('This code has expired. Request a new one below.');
       } else if (msg.includes('invalid') || verifyError.status === 400) {
-        setOtpError('Invalid code. Please check the 6 digits and try again.');
+        setOtpError('Invalid code. Please check the 8 digits and try again.');
       } else {
         setOtpError(verifyError.message);
       }
@@ -185,12 +186,12 @@ export function VerifyEmailPage() {
           </div>
           {email ? (
             <>
-              <p className="mt-4 text-sm text-ink-400">We sent a 6-digit code to</p>
+              <p className="mt-4 text-sm text-ink-400">We sent an 8-digit code to</p>
               <p className="mt-1 font-mono text-sm font-semibold text-white">{maskEmail(email)}</p>
             </>
           ) : (
             <p className="mt-4 text-sm text-ink-400">
-              We sent a 6-digit code to your email address. Enter it below to verify your account.
+              We sent an 8-digit code to your email address. Enter it below to verify your account.
             </p>
           )}
           <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-400">
