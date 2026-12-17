@@ -123,6 +123,11 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // Verify user exists in profiles using service-role client
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
+    });
+
     // Determine if this is a test callback
     const isTest = test === "1" || test === "true";
 
@@ -130,12 +135,35 @@ Deno.serve(async (req: Request) => {
     const points = parseFloat(currencyAmount) || 0;
     const amountUsd = payoutUsd ? parseFloat(payoutUsd) : null;
 
-    // Map status: Offerwall.GG uses 'credited' or 'reversed'
-    let mappedStatus: string;
+    // Per Offerwall.GG's spec, a reversal always carries a NEGATIVE
+    // currencyAmount (the signature still signs the same string). A positive
+    // amount with status=reversed is a tampered or replayed callback, so
+    // reject it before it can debit a user's wallet.
     const statusLower = status.toLowerCase();
+    const isReversal = ["reversed", "chargeback", "cancelled"].includes(statusLower);
+    if (isReversal && points >= 0) {
+      await adminClient.from("audit_logs").insert({
+        actor_id: null,
+        action: "offerwall_reversal_rejected",
+        target_type: "offerwall",
+        target_id: null,
+        details: {
+          transaction_id: transactionId,
+          user_id: userId,
+          reason: "positive_amount_on_reversal",
+        },
+      }).then(() => {}).catch(() => {});
+
+      return new Response("error", {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "text/plain" },
+      });
+    }
+
+    let mappedStatus: string;
     if (statusLower === "credited" || statusLower === "completed" || statusLower === "approved") {
       mappedStatus = "credited";
-    } else if (statusLower === "reversed" || statusLower === "chargeback" || statusLower === "cancelled") {
+    } else if (isReversal) {
       mappedStatus = "reversed";
     } else {
       // Unknown status — record but don't process
@@ -145,15 +173,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // A credit must carry a positive amount; a reversal a negative one.
+    if (mappedStatus === "credited" && points < 0) {
+      return new Response("error", {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "text/plain" },
+      });
+    }
+
     // For reversal, currencyAmount is negative from Offerwall.GG
     // We use absolute value for the points in offerwall_transactions
     const pointsAbs = Math.abs(points);
 
     // Verify user exists in profiles using service-role client
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
-
     const { data: profile, error: profileErr } = await adminClient
       .from("profiles")
       .select("id, is_suspended")

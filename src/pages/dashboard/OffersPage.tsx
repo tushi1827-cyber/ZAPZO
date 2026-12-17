@@ -30,9 +30,9 @@ let offersCache: OffersCache | null = null;
 
 interface OfferwallTransaction {
   id: string;
-  provider_transaction_id: string;
+  transaction_id: string;
   offer_name: string | null;
-  coins_credited: number;
+  points: number;
   status: string;
   is_test: boolean;
   created_at: string;
@@ -394,6 +394,7 @@ export function OffersPage() {
   const [offersError, setOffersError] = useState<string | null>(null);
   const [recentOffers, setRecentOffers] = useState<OfferwallTransaction[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const [activeTab, setActiveTab] = useState<'offers' | 'surveys'>('offers');
 
   const offerwallWallId =
@@ -484,18 +485,25 @@ export function OffersPage() {
       const { data, error } = await supabase
         .from('offerwall_transactions')
         .select(
-          'id, provider_transaction_id, offer_name, coins_credited, status, is_test, created_at'
+          'id, transaction_id, offer_name, points, status, is_test, created_at'
         )
         .eq('user_id', user.id)
         .eq('is_test', false)
         .order('created_at', { ascending: false })
         .limit(10);
 
-      if (!error && data) {
+      if (error) {
+        console.error('[OffersPage] Failed to load reward history:', error.message);
+        setHistoryError(true);
+      } else if (data) {
         setRecentOffers(data as OfferwallTransaction[]);
       }
-    } catch {
-      // Table may not be visible via REST yet due to PostgREST schema cache
+    } catch (err) {
+      console.error(
+        '[OffersPage] Network error loading reward history',
+        err instanceof Error ? err.message : 'unknown'
+      );
+      setHistoryError(true);
     }
     setLoadingHistory(false);
   }, [user]);
@@ -677,6 +685,13 @@ export function OffersPage() {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-brand-400" />
             </div>
+          ) : historyError ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <AlertTriangle className="mb-2 h-8 w-8 text-warning-400" />
+              <p className="text-sm text-ink-400">
+                Could not load your reward history. Please try again later.
+              </p>
+            </div>
           ) : recentOffers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <Sparkles className="mb-2 h-8 w-8 text-ink-400" />
@@ -704,14 +719,14 @@ export function OffersPage() {
                   <div className="flex items-center gap-3">
                     {offer.status === 'reversed' ? (
                       <span className="text-sm font-semibold text-danger-400">
-                        -{Math.abs(offer.coins_credited).toLocaleString('en-IN', {
+                        -{Math.abs(offer.points).toLocaleString('en-IN', {
                           maximumFractionDigits: 0,
                         })}{' '}
                         Coins
                       </span>
                     ) : (
                       <span className="text-sm font-semibold text-accent-400">
-                        +{offer.coins_credited.toLocaleString('en-IN', {
+                        +{offer.points.toLocaleString('en-IN', {
                           maximumFractionDigits: 0,
                         })}{' '}
                         Coins
