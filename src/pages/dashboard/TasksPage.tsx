@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardList, Search, Coins, AlertCircle, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { ClipboardList, Search, Coins, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Spinner, EmptyState } from '@/components/ui/Feedback';
 import { Badge } from '@/components/ui/Badge';
@@ -152,11 +152,9 @@ export function TasksPage() {
                 {validTaskLink && (
                   <a
                     href={validTaskLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-400 hover:text-brand-300"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" /> Open Task Link
+                    Open Task Link <ArrowRight className="h-3.5 w-3.5" />
                   </a>
                 )}
                 <div className="mt-4 pt-4 border-t border-ink-200">

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, CheckCircle2, Clock, Send,
   AlertCircle, BadgeCheck, XCircle, Upload, ImageIcon, X,
-  ExternalLink, FileText,
+  ArrowRight, FileText,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -293,12 +293,10 @@ export function TaskDetailPage() {
         {validTaskLink && (
           <a
             href={validTaskLink}
-            target="_blank"
-            rel="noopener noreferrer"
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
-            <ExternalLink className="h-4 w-4" />
             Open Task Link
+            <ArrowRight className="h-4 w-4" />
           </a>
         )}
       </Card>
