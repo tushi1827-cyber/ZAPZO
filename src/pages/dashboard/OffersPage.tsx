@@ -13,6 +13,7 @@ import {
   ListChecks,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -68,6 +69,12 @@ interface NormalizedOffer {
   multipleConversions: boolean;
   featured: boolean;
   goals: NormalizedGoal[];
+}
+
+function isSurveyOffer(offer: NormalizedOffer): boolean {
+  return [offer.category, offer.type, offer.name]
+    .filter((v): v is string => typeof v === 'string')
+    .some((v) => /survey/i.test(v));
 }
 
 function isAbsoluteUrl(val: unknown): val is string {
@@ -333,6 +340,7 @@ export function OffersPage() {
   const [offersError, setOffersError] = useState<string | null>(null);
   const [recentOffers, setRecentOffers] = useState<OfferwallTransaction[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [activeTab, setActiveTab] = useState<'offers' | 'surveys'>('offers');
 
   const offerwallWallId =
     import.meta.env.VITE_OFFERWALL_PUBLIC_KEY ||
@@ -446,6 +454,9 @@ export function OffersPage() {
   if (!user) return null;
 
   const isSuspended = profile?.is_suspended;
+  const surveyOffers = offers.filter(isSurveyOffer);
+  const regularOffers = offers.filter((o) => !isSurveyOffer(o));
+  const visibleOffers = activeTab === 'surveys' ? surveyOffers : regularOffers;
 
   return (
     <div className="space-y-6">
@@ -481,7 +492,7 @@ export function OffersPage() {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-ink-200 bg-ink-900">
-        <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-200 px-4 py-3">
           <div className="flex items-center gap-2">
             <Gift className="h-5 w-5 text-brand-400" />
             <span className="font-semibold text-white">Available Offers</span>
@@ -504,6 +515,33 @@ export function OffersPage() {
               Open in new tab <ExternalLink className="h-4 w-4" />
             </a>
           </div>
+        </div>
+
+        <div className="flex gap-2 border-b border-ink-200 px-4 py-3">
+          <button
+            onClick={() => setActiveTab('offers')}
+            className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+              activeTab === 'offers'
+                ? 'bg-brand-600 text-white'
+                : 'bg-ink-800 text-ink-400 hover:bg-ink-300/30 hover:text-white'
+            }`}
+          >
+            <Gift className="h-4 w-4" />
+            Offers
+            <span className="rounded-full bg-black/20 px-1.5 text-xs">{regularOffers.length}</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('surveys')}
+            className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+              activeTab === 'surveys'
+                ? 'bg-brand-600 text-white'
+                : 'bg-ink-800 text-ink-400 hover:bg-ink-300/30 hover:text-white'
+            }`}
+          >
+            <ClipboardList className="h-4 w-4" />
+            Surveys
+            <span className="rounded-full bg-black/20 px-1.5 text-xs">{surveyOffers.length}</span>
+          </button>
         </div>
 
         <div className="p-4">
@@ -550,15 +588,17 @@ export function OffersPage() {
             </div>
           )}
 
-          {!loadingOffers && !offersError && offers.length === 0 && (
+          {!loadingOffers && !offersError && visibleOffers.length === 0 && (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <Sparkles className="mb-3 h-10 w-10 text-ink-400" />
               <h3 className="text-lg font-semibold text-white">
-                No offers available right now
+                {activeTab === 'surveys'
+                  ? 'No surveys available right now'
+                  : 'No offers available right now'}
               </h3>
               <p className="mt-2 max-w-sm text-sm text-ink-400">
-                New offers appear regularly. Check back soon, or browse the full
-                offerwall.
+                New {activeTab === 'surveys' ? 'surveys' : 'offers'} appear regularly. Check back
+                soon, or browse the full offerwall.
               </p>
               <a
                 href={offerwallUrl || '#'}
@@ -571,9 +611,9 @@ export function OffersPage() {
             </div>
           )}
 
-          {!loadingOffers && !offersError && offers.length > 0 && (
+          {!loadingOffers && !offersError && visibleOffers.length > 0 && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {offers.map((offer) => (
+              {visibleOffers.map((offer) => (
                 <OfferCard key={offer.id} offer={offer} userId={user.id} />
               ))}
             </div>
