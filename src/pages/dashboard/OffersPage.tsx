@@ -331,6 +331,62 @@ function OfferCard({ offer, userId }: { offer: NormalizedOffer; userId: string }
   );
 }
 
+function OfferwallEmbed({ url }: { url: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    setLoaded(false);
+    setTimedOut(false);
+    const timer = setTimeout(() => {
+      setTimedOut((t) => (loadedRef.current ? t : true));
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [url, reloadKey]);
+
+  const loadedRef = useRef(false);
+  useEffect(() => {
+    loadedRef.current = loaded;
+  }, [loaded]);
+
+  return (
+    <div className="relative">
+      {!loaded && !timedOut && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-ink-900">
+          <Loader2 className="h-8 w-8 animate-spin text-brand-400" />
+          <p className="mt-3 text-sm text-ink-400">Loading the offerwall…</p>
+        </div>
+      )}
+      {timedOut && !loaded ? (
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <AlertTriangle className="mb-3 h-10 w-10 text-warning-400" />
+          <h3 className="text-lg font-semibold text-white">Offerwall could not load</h3>
+          <p className="mt-2 max-w-sm text-sm text-ink-400">
+            The embedded offerwall did not respond in time. You can retry, or the
+            offers listed above are still available.
+          </p>
+          <button
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="mt-4 flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500"
+          >
+            <RefreshCw className="h-4 w-4" /> Retry
+          </button>
+        </div>
+      ) : (
+        <iframe
+          key={reloadKey}
+          src={url}
+          title="WorkPixo full offerwall"
+          className="h-[600px] w-full border-0 md:h-[800px]"
+          loading="lazy"
+          onLoad={() => setLoaded(true)}
+        />
+      )}
+    </div>
+  );
+}
+
 export function OffersPage() {
   const { user, profile } = useAuth();
   const [offers, setOffers] = useState<NormalizedOffer[]>([]);
@@ -603,12 +659,7 @@ export function OffersPage() {
           </p>
         </div>
         {offerwallUrl ? (
-          <iframe
-            src={offerwallUrl}
-            title="WorkPixo full offerwall"
-            className="h-[600px] w-full border-0 md:h-[800px]"
-            loading="lazy"
-          />
+          <OfferwallEmbed url={offerwallUrl} />
         ) : (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Sparkles className="mb-2 h-8 w-8 text-ink-400" />
