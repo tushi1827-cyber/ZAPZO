@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Sparkles,
-  ExternalLink,
   AlertTriangle,
   Loader2,
   Info,
@@ -372,7 +371,7 @@ export function OffersPage() {
         return;
       }
 
-      const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/offerwall-offers?page=1&limit=20&sort=payout`;
+      const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/offerwall-offers?page=1&limit=100&sort=payout`;
       const response = await fetch(apiUrl, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -505,12 +504,6 @@ export function OffersPage() {
                 <RefreshCw className="h-4 w-4" /> Retry
               </button>
             )}
-            <a
-              href={offerwallUrl || '#'}
-              className="flex items-center gap-1 text-sm font-medium text-brand-400 transition hover:text-brand-300"
-            >
-              Open full offerwall <ArrowRight className="h-4 w-4" />
-            </a>
           </div>
         </div>
 
@@ -573,12 +566,6 @@ export function OffersPage() {
                 >
                   <RefreshCw className="h-4 w-4" /> Retry
                 </button>
-                <a
-                  href={offerwallUrl || '#'}
-                  className="flex items-center gap-2 rounded-lg border border-ink-200 px-4 py-2 text-sm font-semibold text-ink-200 transition hover:border-brand-400 hover:text-brand-400"
-                >
-                  Open offers <ArrowRight className="h-4 w-4" />
-                </a>
               </div>
             </div>
           )}
@@ -593,14 +580,8 @@ export function OffersPage() {
               </h3>
               <p className="mt-2 max-w-sm text-sm text-ink-400">
                 New {activeTab === 'surveys' ? 'surveys' : 'offers'} appear regularly. Check back
-                soon, or browse the full offerwall.
+                soon, or browse the full wall below.
               </p>
-              <a
-                href={offerwallUrl || '#'}
-                className="mt-4 flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-500"
-              >
-                Open full offerwall <ArrowRight className="h-4 w-4" />
-              </a>
             </div>
           )}
 
@@ -612,6 +593,28 @@ export function OffersPage() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="rounded-2xl border border-ink-200 bg-ink-900">
+        <div className="border-b border-ink-200 px-4 py-3">
+          <h2 className="font-semibold text-white">Browse All Offers & Surveys</h2>
+          <p className="mt-0.5 text-xs text-ink-400">
+            The complete wall, embedded right here — click any offer to start it.
+          </p>
+        </div>
+        {offerwallUrl ? (
+          <iframe
+            src={offerwallUrl}
+            title="WorkPixo full offerwall"
+            className="h-[600px] w-full border-0 md:h-[800px]"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <Sparkles className="mb-2 h-8 w-8 text-ink-400" />
+            <p className="text-sm text-ink-400">Sign in to browse all offers.</p>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-ink-200 bg-ink-900">
